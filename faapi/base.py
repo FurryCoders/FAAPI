@@ -9,6 +9,7 @@ from urllib.parse import quote
 from urllib.robotparser import RobotFileParser
 
 from requests import Session
+from requests.exceptions import ChunkedEncodingError
 
 from .connection import CookieDict
 from .connection import get
@@ -54,6 +55,7 @@ class FAAPI:
         self.last_get: float = time() - self.crawl_delay  # Time of last get (UNIX time)
         self.raise_for_unauthorized: bool = True  # Control login checks
         self.timeout: Optional[int] = None  # Timeout for requests
+        self.max_retries: int = 0  # Max amount of request retries
 
     @property
     def user_agent(self) -> str:
@@ -129,8 +131,30 @@ class FAAPI:
         :return: A Response object from the request.
         """
         self.check_path(path, raise_for_disallowed=True)
-        self.handle_delay()
-        return get(self.session, path, timeout=self.timeout, params=params)
+        max_retries = self.max_retries
+        if max_retries < 0:
+            raise ValueError("max_retries must be >= 0")
+
+        attempt = 0
+        while True:
+            self.handle_delay()
+            try:
+                response = get(
+                    self.session,
+                    path,
+                    timeout=self.timeout,
+                    params=params,
+                )
+            except ChunkedEncodingError:
+                if attempt == max_retries:
+                    raise
+
+            else:
+                if response.status_code != 520 or attempt == max_retries:
+                    return response
+
+            attempt += 1
+            sleep(min(2 ** attempt, 60))
 
     def get_parsed(
         self, path: str, *, skip_page_check: bool = False, skip_auth_check: bool = False,
