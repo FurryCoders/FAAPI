@@ -127,6 +127,9 @@ A FAAPI object must be initialised with a cookies object in the format mentioned
 An optional `session_class` argument can be given to modify the class used by `FAAPI.session`. Any class based
 on `requests.Session` is accepted.
 
+The `FAAPI.timeout` and `FAAPI.max_retries` variables can be used to set the request timeout and the maximum number
+of retries for failed requests.
+
 #### Methods & Properties
 
 * `load_cookies(cookies: list[dict[str, str]] | CookieJar)`<br/>
