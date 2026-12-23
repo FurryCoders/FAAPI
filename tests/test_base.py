@@ -1,30 +1,13 @@
 from unittest.mock import Mock, call, patch
 
-from pytest import raises
+from pytest import raises, mark
 from requests.exceptions import ChunkedEncodingError
 
 from faapi.base import FAAPI
 
 
-def test_get_200_without_retries():
-    with patch("faapi.base.get_robots"):
-        api = FAAPI([{"name": "a", "value": "test"}])
-
-    api.max_retries = 2
-
-    with patch("faapi.base.get") as mock_get, \
-            patch("faapi.base.sleep") as mock_sleep, \
-            patch.object(api, "handle_delay"):
-        mock_get.return_value = Mock(status_code=200)
-
-        response = api.get("/")
-
-        assert response.status_code == 200
-        mock_get.assert_called_once()
-        mock_sleep.assert_not_called()
-
-
-def test_retry_on_520():
+@mark.parametrize("status_code", [204, 301, 400, 500, 502, 503, 520])
+def test_retry_on_unexpected_status(status_code):
     with patch("faapi.base.get_robots"):
         api = FAAPI([{"name": "a", "value": "test"}])
 
@@ -35,7 +18,7 @@ def test_retry_on_520():
             patch.object(api, "handle_delay"):
 
         mock_get.side_effect = [
-            Mock(status_code=520),
+            Mock(status_code=status_code),
             Mock(status_code=200),
         ]
 
@@ -45,7 +28,8 @@ def test_retry_on_520():
         assert mock_get.call_count == 2
         mock_sleep.assert_called_once_with(2)
 
-def test_retry_on_520_3times():
+
+def test_retry_until_max_retries():
     with patch("faapi.base.get_robots"):
         api = FAAPI([{"name": "a", "value": "test"}])
 
@@ -56,14 +40,14 @@ def test_retry_on_520_3times():
             patch.object(api, "handle_delay"):
 
         mock_get.side_effect = [
-            Mock(status_code=520),
-            Mock(status_code=520),
-            Mock(status_code=520),
+            Mock(status_code=501),
+            Mock(status_code=502),
+            Mock(status_code=503),
         ]
 
         response = api.get("/")
 
-        assert response.status_code == 520
+        assert response.status_code == 503
         assert mock_get.call_count == 3
         assert mock_sleep.call_args_list == [call(2), call(4)]
 
@@ -86,7 +70,8 @@ def test_retry_on_chunked_encoding_error():
         mock_sleep.assert_called_once_with(2)
 
 
-def test_get_403_without_retries():
+@mark.parametrize("status_code", [200, 201, 401, 403, 404])
+def test_get_without_retries(status_code):
     with patch("faapi.base.get_robots"):
         api = FAAPI([{"name": "a", "value": "test"}])
 
@@ -95,11 +80,11 @@ def test_get_403_without_retries():
     with patch("faapi.base.get") as mock_get, \
             patch("faapi.base.sleep") as mock_sleep, \
             patch.object(api, "handle_delay"):
-        mock_get.return_value = Mock(status_code=403)
+        mock_get.return_value = Mock(status_code=status_code)
 
         response = api.get("/")
 
-        assert response.status_code == 403
+        assert response.status_code == status_code
         mock_get.assert_called_once()
         mock_sleep.assert_not_called()
 

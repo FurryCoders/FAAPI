@@ -150,7 +150,7 @@ class FAAPI:
                     raise
 
             else:
-                if response.status_code != 520 or attempt == max_retries:
+                if response.status_code in {200, 201, 401, 403, 404} or attempt == max_retries:
                     return response
 
             attempt += 1
