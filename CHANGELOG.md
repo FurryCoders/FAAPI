@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.13.1
+
+### New Features
+
+* Add optional retries to `FAAPI.get` method
+    * Fix issue [#26](https://github.com/FurryCoders/FAAPI/issues/26)
+
 ## v3.13.0
 
 ### New Features
